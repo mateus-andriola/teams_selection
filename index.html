@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Sorteador de Times</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <style type="text/tailwindcss">
+    @theme {
+      --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    @keyframes card-enter {
+      from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .animate-card-enter {
+      animation: card-enter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .animate-card-enter {
+        animation: none;
+      }
+    }
+
+    .copy-tip {
+      opacity: 0;
+      transition: opacity 150ms ease;
+    }
+
+    .copy-wrap:has([data-copied]) .copy-tip,
+    .copy-wrap:has([data-failed]) .copy-tip {
+      opacity: 1;
+    }
+
+    .copy-btn .icon-check {
+      display: none;
+    }
+
+    .copy-btn[data-copied] .icon-copy {
+      display: none;
+    }
+
+    .copy-btn[data-copied] .icon-check {
+      display: inline-block;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 antialiased selection:bg-indigo-500/20 dark:bg-slate-950 dark:text-slate-100">
+  <div class="mx-auto flex min-h-screen max-w-5xl flex-col px-4 py-8 sm:px-6 lg:px-8">
+    <!-- Cabeçalho -->
+    <header class="mb-8 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <div class="inline-flex items-center gap-2 rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+          </svg>
+          Sorteio justo e equilibrado
+        </div>
+        <h1 class="mt-3 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white" style="text-wrap: balance;">
+          Sorteador de Times
+        </h1>
+        <p class="mt-1.5 text-sm text-slate-600 sm:text-base dark:text-slate-400">
+          Informe a lista de jogadores, escolha a quantidade de grupos e copie o resultado pronto para enviar.
+        </p>
+      </div>
+    </header>
+
+    <!-- Conteúdo principal -->
+    <main class="grid flex-1 gap-6 lg:grid-cols-12 lg:items-start">
+      <!-- Painel de configuração -->
+      <section aria-labelledby="config-heading" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 lg:col-span-5 dark:border-slate-800 dark:bg-slate-900/90">
+        <form id="draw-form" novalidate class="flex flex-col gap-5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="config-heading" class="text-base font-semibold text-slate-900 dark:text-white">
+              Jogadores
+            </h2>
+            <span id="player-count" class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+              0 jogadores
+            </span>
+          </div>
+
+          <div>
+            <label for="players-input" class="sr-only">Lista de jogadores</label>
+            <textarea
+              id="players-input"
+              name="players"
+              rows="8"
+              placeholder="Digite ou cole os nomes aqui&#10;Ex:&#10;Ana&#10;Bruno&#10;Carlos&#10;Diana&#10;Eduardo&#10;Fernanda"
+              aria-describedby="players-help players-error"
+              class="block w-full resize-y rounded-xl border border-slate-300 bg-slate-50/70 px-3.5 py-3 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 transition focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400 dark:focus:bg-slate-950"
+            ></textarea>
+
+            <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <p id="players-help">Um nome por linha, ou separados por vírgula.</p>
+              <div class="flex items-center gap-3">
+                <button
+                  type="button"
+                  id="dedupe-btn"
+                  hidden
+                  class="font-medium text-amber-700 underline decoration-amber-400/70 underline-offset-2 hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300"
+                >
+                  Remover duplicados
+                </button>
+                <button
+                  type="button"
+                  id="clear-btn"
+                  class="font-medium text-slate-500 transition hover:text-rose-600 disabled:pointer-events-none disabled:opacity-40 dark:text-slate-400 dark:hover:text-rose-400"
+                >
+                  Limpar
+                </button>
+              </div>
+            </div>
+
+            <p id="players-error" role="alert" class="mt-2 hidden rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 dark:bg-rose-500/15 dark:text-rose-300"></p>
+          </div>
+
+          <!-- Opções de grupos -->
+          <fieldset>
+            <legend class="mb-2.5 text-sm font-semibold text-slate-900 dark:text-white">
+              Quantidade de grupos
+            </legend>
+            <div class="grid grid-cols-3 gap-2.5">
+              <label class="group relative flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 px-2 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50 has-[:checked]:text-indigo-700 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-indigo-500 dark:border-slate-700 dark:bg-slate-950/50 dark:text-slate-300 dark:hover:border-indigo-500/60 dark:has-[:checked]:border-indigo-500 dark:has-[:checked]:bg-indigo-500/15 dark:has-[:checked]:text-indigo-300">
+                <input type="radio" name="group-mode" value="2" checked class="sr-only">
+                <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white text-xs font-bold shadow-xs ring-1 ring-slate-200 group-has-[:checked]:bg-indigo-600 group-has-[:checked]:text-white group-has-[:checked]:ring-indigo-600 dark:bg-slate-800 dark:ring-slate-700 dark:group-has-[:checked]:bg-indigo-500">2</span>
+                <span>2 Grupos</span>
+              </label>
+
+              <label class="group relative flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 px-2 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50 has-[:checked]:text-indigo-700 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-indigo-500 dark:border-slate-700 dark:bg-slate-950/50 dark:text-slate-300 dark:hover:border-indigo-500/60 dark:has-[:checked]:border-indigo-500 dark:has-[:checked]:bg-indigo-500/15 dark:has-[:checked]:text-indigo-300">
+                <input type="radio" name="group-mode" value="3" class="sr-only">
+                <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white text-xs font-bold shadow-xs ring-1 ring-slate-200 group-has-[:checked]:bg-indigo-600 group-has-[:checked]:text-white group-has-[:checked]:ring-indigo-600 dark:bg-slate-800 dark:ring-slate-700 dark:group-has-[:checked]:bg-indigo-500">3</span>
+                <span>3 Grupos</span>
+              </label>
+
+              <label class="group relative flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 px-2 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50 has-[:checked]:text-indigo-700 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-indigo-500 dark:border-slate-700 dark:bg-slate-950/50 dark:text-slate-300 dark:hover:border-indigo-500/60 dark:has-[:checked]:border-indigo-500 dark:has-[:checked]:bg-indigo-500/15 dark:has-[:checked]:text-indigo-300">
+                <input type="radio" name="group-mode" value="custom" class="sr-only">
+                <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white text-xs font-bold shadow-xs ring-1 ring-slate-200 group-has-[:checked]:bg-indigo-600 group-has-[:checked]:text-white group-has-[:checked]:ring-indigo-600 dark:bg-slate-800 dark:ring-slate-700 dark:group-has-[:checked]:bg-indigo-500">N</span>
+                <span>N Grupos</span>
+              </label>
+            </div>
+
+            <!-- Campos numéricos (N grupos + Mínimo por grupo) -->
+            <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div id="custom-groups-wrap" class="hidden flex-col gap-1.5">
+                <label for="custom-groups-input" class="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Número de grupos (N)
+                </label>
+                <input
+                  type="number"
+                  id="custom-groups-input"
+                  name="custom-groups"
+                  min="2"
+                  max="100"
+                  step="1"
+                  value="4"
+                  inputmode="numeric"
+                  class="block w-full rounded-xl border border-slate-300 bg-slate-50/70 px-3 py-2 text-sm font-medium text-slate-900 transition focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100 dark:focus:border-indigo-400 dark:focus:bg-slate-950"
+                >
+              </div>
+
+              <div id="min-per-group-wrap" class="flex flex-col gap-1.5 sm:col-span-2">
+                <div class="flex items-center justify-between gap-2">
+                  <label for="min-per-group-input" class="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Mínimo por grupo
+                  </label>
+                  <span id="min-required-hint" class="text-[11px] text-slate-500 dark:text-slate-400">
+                    Mín. necessário: 2 jogadores
+                  </span>
+                </div>
+                <input
+                  type="number"
+                  id="min-per-group-input"
+                  name="min-per-group"
+                  min="1"
+                  max="100"
+                  step="1"
+                  value="1"
+                  inputmode="numeric"
+                  class="block w-full rounded-xl border border-slate-300 bg-slate-50/70 px-3 py-2 text-sm font-medium text-slate-900 transition focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100 dark:focus:border-indigo-400 dark:focus:bg-slate-950"
+                >
+              </div>
+            </div>
+          </fieldset>
+
+          <!-- Botão principal -->
+          <button
+            type="submit"
+            id="draw-btn"
+            class="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:bg-indigo-500 dark:hover:bg-indigo-400 dark:focus-visible:ring-offset-slate-900"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+            </svg>
+            Sortear times
+          </button>
+
+          <p class="text-center text-xs text-slate-400 dark:text-slate-500">
+            Lista salva automaticamente neste navegador · Atalho: <kbd class="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">Ctrl/⌘ + Enter</kbd>
+          </p>
+        </form>
+      </section>
+
+      <!-- Painel de resultado -->
+      <section aria-labelledby="result-heading" class="flex flex-col gap-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 lg:col-span-7 dark:border-slate-800 dark:bg-slate-900/90">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="result-heading" class="text-base font-semibold text-slate-900 dark:text-white">
+            Resultado do sorteio
+          </h2>
+
+          <div id="result-actions" class="hidden flex-wrap items-center gap-2">
+            <button
+              type="button"
+              id="redraw-btn"
+              class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6" />
+              </svg>
+              Sortear novamente
+            </button>
+          </div>
+        </div>
+
+        <!-- Estado vazio -->
+        <div id="empty-state" class="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-6 py-14 text-center dark:border-slate-800 dark:bg-slate-950/40">
+          <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400">
+            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+          </div>
+          <p class="mt-4 text-sm font-medium text-slate-800 dark:text-slate-200">
+            Nenhum sorteio realizado ainda
+          </p>
+          <p class="mt-1 max-w-xs text-xs text-slate-500 dark:text-slate-400">
+            Adicione os nomes dos jogadores ao lado, defina a quantidade de grupos e clique em <strong>Sortear times</strong>.
+          </p>
+        </div>
+
+        <!-- Cards dos grupos -->
+        <div id="groups-container" class="hidden gap-4 sm:grid-cols-2" aria-live="polite"></div>
+
+        <!-- Bloco pronto para copiar -->
+        <div id="copy-section" class="hidden flex-col gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/60">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Texto para compartilhar
+            </span>
+
+            <span class="copy-wrap relative inline-flex items-center gap-2">
+              <button
+                type="button"
+                id="copy-btn"
+                command="--copy"
+                commandfor="copy-output"
+                class="copy-btn inline-flex min-h-8 min-w-8 cursor-pointer items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-700 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 data-[copied]:bg-emerald-600 data-[failed]:bg-rose-600 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white dark:data-[copied]:bg-emerald-500 dark:data-[copied]:text-white dark:data-[failed]:bg-rose-500 dark:data-[failed]:text-white"
+              >
+                <svg class="icon-copy h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                </svg>
+                <svg class="icon-check h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M20 6 9 17l-5-5" />
+                </svg>
+                <span>Copiar resultado</span>
+              </button>
+              <span class="copy-tip text-xs font-medium text-emerald-700 dark:text-emerald-400" role="status"></span>
+            </span>
+          </div>
+
+          <pre id="copy-output" class="overflow-x-auto whitespace-pre-wrap break-words rounded-lg border border-slate-200/80 bg-white px-3.5 py-2.5 font-mono text-xs leading-relaxed text-slate-800 select-all dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"></pre>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'random-teams-state-v1';
+
+    const form = document.getElementById('draw-form');
+    const playersInput = document.getElementById('players-input');
+    const playerCountBadge = document.getElementById('player-count');
+    const playersError = document.getElementById('players-error');
+    const dedupeBtn = document.getElementById('dedupe-btn');
+    const clearBtn = document.getElementById('clear-btn');
+    const customGroupsWrap = document.getElementById('custom-groups-wrap');
+    const customGroupsInput = document.getElementById('custom-groups-input');
+    const minPerGroupWrap = document.getElementById('min-per-group-wrap');
+    const minPerGroupInput = document.getElementById('min-per-group-input');
+    const minRequiredHint = document.getElementById('min-required-hint');
+    const redrawBtn = document.getElementById('redraw-btn');
+    const resultActions = document.getElementById('result-actions');
+    const emptyState = document.getElementById('empty-state');
+    const groupsContainer = document.getElementById('groups-container');
+    const copySection = document.getElementById('copy-section');
+    const copyOutput = document.getElementById('copy-output');
+
+    const GROUP_THEMES = [
+      {
+        card: 'border-indigo-200/90 bg-indigo-50/50 dark:border-indigo-500/30 dark:bg-indigo-500/10',
+        badge: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300',
+        dot: 'bg-indigo-500',
+        title: 'text-indigo-950 dark:text-indigo-100',
+      },
+      {
+        card: 'border-emerald-200/90 bg-emerald-50/50 dark:border-emerald-500/30 dark:bg-emerald-500/10',
+        badge: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300',
+        dot: 'bg-emerald-500',
+        title: 'text-emerald-950 dark:text-emerald-100',
+      },
+      {
+        card: 'border-amber-200/90 bg-amber-50/50 dark:border-amber-500/30 dark:bg-amber-500/10',
+        badge: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300',
+        dot: 'bg-amber-500',
+        title: 'text-amber-950 dark:text-amber-100',
+      },
+      {
+        card: 'border-rose-200/90 bg-rose-50/50 dark:border-rose-500/30 dark:bg-rose-500/10',
+        badge: 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300',
+        dot: 'bg-rose-500',
+        title: 'text-rose-950 dark:text-rose-100',
+      },
+      {
+        card: 'border-sky-200/90 bg-sky-50/50 dark:border-sky-500/30 dark:bg-sky-500/10',
+        badge: 'bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300',
+        dot: 'bg-sky-500',
+        title: 'text-sky-950 dark:text-sky-100',
+      },
+      {
+        card: 'border-violet-200/90 bg-violet-50/50 dark:border-violet-500/30 dark:bg-violet-500/10',
+        badge: 'bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300',
+        dot: 'bg-violet-500',
+        title: 'text-violet-950 dark:text-violet-100',
+      },
+    ];
+
+    let lastGroups = null;
+
+    function parsePlayers(raw) {
+      return raw
+        .split(/\r?\n|,|;/)
+        .map((name) => name.trim())
+        .filter(Boolean);
+    }
+
+    function parsePositiveInt(raw) {
+      if (typeof raw !== 'string' || !/^\d+$/.test(raw.trim())) return null;
+      return Number(raw.trim());
+    }
+
+    function getSelectedGroupMode() {
+      const checked = form.querySelector('input[name="group-mode"]:checked');
+      return checked ? checked.value : '2';
+    }
+
+    function setSelectedGroupMode(mode) {
+      const target = form.querySelector(`input[name="group-mode"][value="${mode}"]`);
+      if (target) target.checked = true;
+      syncGroupModeUI();
+    }
+
+    function syncGroupModeUI() {
+      const isCustom = getSelectedGroupMode() === 'custom';
+      customGroupsWrap.classList.toggle('hidden', !isCustom);
+      customGroupsWrap.classList.toggle('flex', isCustom);
+      minPerGroupWrap.classList.toggle('sm:col-span-2', !isCustom);
+    }
+
+    function getDrawConfig() {
+      const mode = getSelectedGroupMode();
+      const groupCount = mode === 'custom'
+        ? parsePositiveInt(customGroupsInput.value)
+        : Number(mode);
+      const minPerGroup = parsePositiveInt(minPerGroupInput.value);
+      return { mode, groupCount, minPerGroup };
+    }
+
+    function secureRandomInt(maxExclusive) {
+      if (maxExclusive <= 1) return 0;
+      if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+        const limit = Math.floor(0x100000000 / maxExclusive) * maxExclusive;
+        const buffer = new Uint32Array(1);
+        let value;
+        do {
+          window.crypto.getRandomValues(buffer);
+          value = buffer[0];
+        } while (value >= limit);
+        return value % maxExclusive;
+      }
+      return Math.floor(Math.random() * maxExclusive);
+    }
+
+    function shufflePlayers(list) {
+      const copy = [...list];
+      for (let i = copy.length - 1; i > 0; i -= 1) {
+        const j = secureRandomInt(i + 1);
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function drawGroups(players, groupCount) {
+      const shuffled = shufflePlayers(players);
+      const groups = Array.from({ length: groupCount }, () => []);
+      shuffled.forEach((player, index) => {
+        groups[index % groupCount].push(player);
+      });
+      return groups;
+    }
+
+    function formatGroupsText(groups) {
+      return groups
+        .map((members, index) => `Grupo ${index + 1}: ${members.join(', ')};`)
+        .join('\n');
+    }
+
+    function showError(message) {
+      if (!message) {
+        playersError.textContent = '';
+        playersError.classList.add('hidden');
+        playersInput.removeAttribute('aria-invalid');
+        return;
+      }
+      playersError.textContent = message;
+      playersError.classList.remove('hidden');
+      playersInput.setAttribute('aria-invalid', 'true');
+    }
+
+    function countDuplicates(players) {
+      const seen = new Set();
+      let duplicates = 0;
+      for (const name of players) {
+        const key = name.toLocaleLowerCase('pt-BR');
+        if (seen.has(key)) duplicates += 1;
+        else seen.add(key);
+      }
+      return duplicates;
+    }
+
+    function updateInputMeta() {
+      const players = parsePlayers(playersInput.value);
+      const total = players.length;
+      playerCountBadge.textContent = total === 1 ? '1 jogador' : `${total} jogadores`;
+      clearBtn.disabled = playersInput.value.length === 0;
+
+      const duplicates = countDuplicates(players);
+      if (duplicates > 0) {
+        dedupeBtn.hidden = false;
+        dedupeBtn.textContent = duplicates === 1
+          ? 'Remover 1 duplicado'
+          : `Remover ${duplicates} duplicados`;
+      } else {
+        dedupeBtn.hidden = true;
+      }
+
+      const { groupCount, minPerGroup } = getDrawConfig();
+      const validConfig = groupCount !== null && groupCount >= 2 && minPerGroup !== null && minPerGroup >= 1;
+      if (validConfig) {
+        const required = groupCount * minPerGroup;
+        minRequiredHint.textContent = `Mín. necessário: ${required} jogadores`;
+        if (total >= required) {
+          showError('');
+        }
+      } else {
+        minRequiredHint.textContent = 'Defina valores válidos';
+      }
+    }
+
+    function saveState() {
+      try {
+        const payload = {
+          rawPlayers: playersInput.value,
+          groupMode: getSelectedGroupMode(),
+          customGroupCount: customGroupsInput.value,
+          minPerGroup: minPerGroupInput.value,
+          lastGroups,
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch {
+        // Ignora caso o armazenamento local esteja bloqueado
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (typeof parsed.rawPlayers === 'string') {
+          playersInput.value = parsed.rawPlayers;
+        }
+        if (parsed.customGroupCount !== undefined && String(parsed.customGroupCount).trim() !== '') {
+          customGroupsInput.value = String(parsed.customGroupCount);
+        }
+        if (parsed.minPerGroup !== undefined && String(parsed.minPerGroup).trim() !== '') {
+          minPerGroupInput.value = String(parsed.minPerGroup);
+        }
+        if (parsed.groupMode === '2' || parsed.groupMode === '3' || parsed.groupMode === 'custom') {
+          setSelectedGroupMode(parsed.groupMode);
+        } else if (parsed.groupCount === 2 || parsed.groupCount === 3) {
+          setSelectedGroupMode(String(parsed.groupCount));
+        }
+        if (Array.isArray(parsed.lastGroups) && parsed.lastGroups.length >= 2) {
+          lastGroups = parsed.lastGroups;
+          renderGroups(lastGroups, { animate: false });
+        }
+      } catch {
+        // Ignora dados inválidos ou storage bloqueado
+      }
+    }
+
+    function renderGroups(groups, { animate = true } = {}) {
+      groupsContainer.innerHTML = '';
+
+      const useThreeCols = groups.length === 3 || groups.length >= 5;
+      groupsContainer.classList.toggle('sm:grid-cols-2', !useThreeCols);
+      groupsContainer.classList.toggle('sm:grid-cols-3', useThreeCols);
+
+      groups.forEach((members, index) => {
+        const theme = GROUP_THEMES[index % GROUP_THEMES.length];
+        const card = document.createElement('article');
+        card.className = `flex flex-col rounded-xl border p-4 ${theme.card} ${animate ? 'animate-card-enter' : ''}`;
+        if (animate) {
+          card.style.animationDelay = `${Math.min(index * 55, 330)}ms`;
+        }
+
+        const header = document.createElement('div');
+        header.className = 'mb-3 flex items-center justify-between gap-2';
+
+        const titleWrap = document.createElement('div');
+        titleWrap.className = 'flex items-center gap-2';
+
+        const dot = document.createElement('span');
+        dot.className = `h-2.5 w-2.5 rounded-full ${theme.dot}`;
+        dot.setAttribute('aria-hidden', 'true');
+
+        const title = document.createElement('h3');
+        title.className = `text-sm font-bold ${theme.title}`;
+        title.textContent = `Grupo ${index + 1}`;
+
+        titleWrap.append(dot, title);
+
+        const count = document.createElement('span');
+        count.className = `rounded-full px-2 py-0.5 text-[11px] font-semibold ${theme.badge}`;
+        count.textContent = members.length === 1 ? '1 pessoa' : `${members.length} pessoas`;
+
+        header.append(titleWrap, count);
+
+        const list = document.createElement('ul');
+        list.className = 'flex flex-col gap-1.5';
+
+        members.forEach((player, memberIndex) => {
+          const item = document.createElement('li');
+          item.className = 'flex items-center gap-2 rounded-lg bg-white/85 px-2.5 py-1.5 text-sm font-medium text-slate-800 shadow-2xs ring-1 ring-slate-900/5 dark:bg-slate-900/80 dark:text-slate-100 dark:ring-white/10';
+
+          const num = document.createElement('span');
+          num.className = 'w-4 shrink-0 text-right font-mono text-xs text-slate-400 dark:text-slate-500';
+          num.textContent = `${memberIndex + 1}.`;
+
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'min-w-0 break-words';
+          nameSpan.textContent = player;
+
+          item.append(num, nameSpan);
+          list.append(item);
+        });
+
+        card.append(header, list);
+        groupsContainer.append(card);
+      });
+
+      copyOutput.textContent = formatGroupsText(groups);
+
+      emptyState.classList.add('hidden');
+      groupsContainer.classList.remove('hidden');
+      groupsContainer.classList.add('grid');
+      copySection.classList.remove('hidden');
+      copySection.classList.add('flex');
+      resultActions.classList.remove('hidden');
+      resultActions.classList.add('flex');
+    }
+
+    function executeDraw() {
+      const players = parsePlayers(playersInput.value);
+      const { groupCount, minPerGroup } = getDrawConfig();
+
+      if (groupCount === null || groupCount < 2) {
+        showError('Informe uma quantidade válida de grupos (mínimo 2).');
+        customGroupsInput.focus();
+        return;
+      }
+
+      if (minPerGroup === null || minPerGroup < 1) {
+        showError('Informe um mínimo válido por grupo (pelo menos 1).');
+        minPerGroupInput.focus();
+        return;
+      }
+
+      const requiredPlayers = groupCount * minPerGroup;
+      if (players.length < requiredPlayers) {
+        if (minPerGroup === 1) {
+          showError(`Adicione pelo menos ${groupCount} jogadores para sortear ${groupCount} grupos.`);
+        } else {
+          const maxGroups = Math.floor(players.length / minPerGroup);
+          const extraHint = maxGroups >= 2
+            ? ` Com essa lista, o máximo são ${maxGroups} grupos.`
+            : '';
+          showError(
+            `São necessários pelo menos ${requiredPlayers} jogadores para ${groupCount} grupos com mínimo de ${minPerGroup} por grupo (atual: ${players.length}).${extraHint}`
+          );
+        }
+        playersInput.focus();
+        return;
+      }
+
+      showError('');
+      lastGroups = drawGroups(players, groupCount);
+      renderGroups(lastGroups, { animate: true });
+      saveState();
+    }
+
+    // Eventos do formulário e controles
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      executeDraw();
+    });
+
+    redrawBtn.addEventListener('click', () => {
+      executeDraw();
+    });
+
+    playersInput.addEventListener('input', () => {
+      updateInputMeta();
+      saveState();
+    });
+
+    playersInput.addEventListener('keydown', (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+        event.preventDefault();
+        form.requestSubmit();
+      }
+    });
+
+    form.querySelectorAll('input[name="group-mode"]').forEach((radio) => {
+      radio.addEventListener('change', () => {
+        syncGroupModeUI();
+        updateInputMeta();
+        saveState();
+        if (radio.value === 'custom' && radio.checked) {
+          customGroupsInput.focus();
+          customGroupsInput.select();
+        }
+      });
+    });
+
+    customGroupsInput.addEventListener('input', () => {
+      updateInputMeta();
+      saveState();
+    });
+
+    minPerGroupInput.addEventListener('input', () => {
+      updateInputMeta();
+      saveState();
+    });
+
+    dedupeBtn.addEventListener('click', () => {
+      const players = parsePlayers(playersInput.value);
+      const seen = new Set();
+      const unique = [];
+      for (const name of players) {
+        const key = name.toLocaleLowerCase('pt-BR');
+        if (!seen.has(key)) {
+          seen.add(key);
+          unique.push(name);
+        }
+      }
+      playersInput.value = unique.join('\n');
+      updateInputMeta();
+      saveState();
+      playersInput.focus();
+    });
+
+    clearBtn.addEventListener('click', () => {
+      playersInput.value = '';
+      lastGroups = null;
+      showError('');
+      updateInputMeta();
+
+      groupsContainer.innerHTML = '';
+      groupsContainer.classList.add('hidden');
+      groupsContainer.classList.remove('grid');
+      copySection.classList.add('hidden');
+      copySection.classList.remove('flex');
+      resultActions.classList.add('hidden');
+      resultActions.classList.remove('flex');
+      emptyState.classList.remove('hidden');
+
+      saveState();
+      playersInput.focus();
+    });
+
+    // Botão de copiar com Invoker Commands + fallback de clique + fallback legado para file://
+    const copyTimers = new WeakMap();
+    let lastAnnouncement = '';
+
+    function legacyCopy(text) {
+      const previousFocus = document.activeElement;
+      const field = Object.assign(document.createElement('textarea'), { value: text });
+      field.setAttribute('readonly', '');
+      field.style.cssText = 'position:fixed;inset-block-start:0;opacity:0';
+      document.body.append(field);
+      field.select();
+      try {
+        return document.execCommand('copy');
+      } finally {
+        field.remove();
+        previousFocus?.focus?.({ preventScroll: true });
+      }
+    }
+
+    function reportCopy(button, ok) {
+      const tip = button.nextElementSibling;
+      clearTimeout(copyTimers.get(button));
+      button.removeAttribute('data-copied');
+      button.removeAttribute('data-failed');
+
+      let message = ok ? 'Copiado!' : 'Não foi possível copiar';
+      if (message === lastAnnouncement) message += '\u00A0';
+      lastAnnouncement = message;
+
+      tip.textContent = '';
+      tip.className = ok
+        ? 'copy-tip text-xs font-medium text-emerald-700 dark:text-emerald-400'
+        : 'copy-tip text-xs font-medium text-rose-700 dark:text-rose-400';
+
+      void button.offsetWidth;
+      button.setAttribute(ok ? 'data-copied' : 'data-failed', '');
+      requestAnimationFrame(() => {
+        tip.textContent = message;
+      });
+
+      copyTimers.set(button, setTimeout(() => {
+        button.removeAttribute('data-copied');
+        button.removeAttribute('data-failed');
+        tip.textContent = '';
+      }, 2200));
+    }
+
+    async function copyTarget(button, target) {
+      const text = target.matches('input, textarea') ? target.value : target.innerText.trim();
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        reportCopy(button, true);
+      } catch {
+        if (legacyCopy(text)) {
+          reportCopy(button, true);
+        } else {
+          reportCopy(button, false);
+        }
+      }
+    }
+
+    if ('CommandEvent' in window) {
+      document.addEventListener('command', (event) => {
+        if (event.command === '--copy') {
+          copyTarget(event.source, event.target);
+        }
+      }, true);
+    } else {
+      document.addEventListener('click', (event) => {
+        if (event.defaultPrevented) return;
+        const button = event.target.closest('button[command="--copy"]');
+        if (!button) return;
+        const target = document.getElementById(button.getAttribute('commandfor'));
+        if (target) copyTarget(button, target);
+      });
+    }
+
+    // Inicialização
+    loadState();
+    syncGroupModeUI();
+    updateInputMeta();
+  </script>
+</body>
+</html>
