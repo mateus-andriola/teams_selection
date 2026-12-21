@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6366F1"/>
+      <stop offset="55%" stop-color="#4F46E5"/>
+      <stop offset="100%" stop-color="#7C3AED"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="32" y1="2" x2="32" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="shadow" x="14" y="14" width="36" height="42" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#1E1B4B" flood-opacity="0.32"/>
+    </filter>
+  </defs>
+
+  <!-- Base squircle -->
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bg)"/>
+  <rect x="3" y="3" width="58" height="28" rx="15" fill="url(#shine)"/>
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.25" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1.5"/>
+
+  <!-- Jogador esquerda (Grupo Esmeralda) -->
+  <circle cx="17.5" cy="27.5" r="5.5" fill="#34D399"/>
+  <path d="M8.5 46.5C8.5 40.7 12.5 36.5 17.8 36.5C23.1 36.5 26.8 40.7 26.8 46.5C26.8 48.2 25.5 49.5 23.8 49.5H11.5C9.8 49.5 8.5 48.2 8.5 46.5Z" fill="#34D399"/>
+
+  <!-- Jogador direita (Grupo Âmbar) -->
+  <circle cx="46.5" cy="27.5" r="5.5" fill="#FBBF24"/>
+  <path d="M37.2 46.5C37.2 40.7 40.9 36.5 46.2 36.5C51.5 36.5 55.5 40.7 55.5 46.5C55.5 48.2 54.2 49.5 52.5 49.5H40.2C38.5 49.5 37.2 48.2 37.2 46.5Z" fill="#FBBF24"/>
+
+  <!-- Jogador centro (Destaque branco) -->
+  <g filter="url(#shadow)">
+    <circle cx="32" cy="23.5" r="7" fill="#FFFFFF"/>
+    <path d="M20 47C20 39.8 25.2 34.5 32 34.5C38.8 34.5 44 39.8 44 47C44 49.2 42.2 51 40 51H24C21.8 51 20 49.2 20 47Z" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Brilho de sorteio -->
+  <path d="M51 9L52.3 12.7L56 14L52.3 15.3L51 19L49.7 15.3L46 14L49.7 12.7L51 9Z" fill="#FEF08A"/>
+  <circle cx="13" cy="14" r="2" fill="#C7D2FE" fill-opacity="0.85"/>
+</svg>
