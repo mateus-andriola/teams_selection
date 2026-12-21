@@ -192,17 +192,37 @@
             </div>
           </fieldset>
 
-          <!-- Botão principal -->
-          <button
-            type="submit"
-            id="draw-btn"
-            class="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:bg-indigo-500 dark:hover:bg-indigo-400 dark:focus-visible:ring-offset-slate-900"
-          >
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
-            </svg>
-            Sortear times
-          </button>
+          <!-- Botões de ação -->
+          <div class="flex flex-col gap-2.5 sm:flex-row">
+            <button
+              type="submit"
+              id="draw-btn"
+              class="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:bg-indigo-500 dark:hover:bg-indigo-400 dark:focus-visible:ring-offset-slate-900"
+            >
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+              </svg>
+              Sortear times
+            </button>
+
+            <span class="copy-wrap relative inline-flex items-center justify-center gap-2">
+              <button
+                type="button"
+                id="share-link-btn"
+                class="copy-btn inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 data-[copied]:border-emerald-500/50 data-[copied]:bg-emerald-50 data-[copied]:text-emerald-700 data-[failed]:border-rose-500/50 data-[failed]:bg-rose-50 data-[failed]:text-rose-700 sm:w-auto dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:data-[copied]:bg-emerald-500/15 dark:data-[copied]:text-emerald-300 dark:data-[failed]:bg-rose-500/15 dark:data-[failed]:text-rose-300"
+              >
+                <svg class="icon-copy h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                </svg>
+                <svg class="icon-check h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M20 6 9 17l-5-5" />
+                </svg>
+                <span>Copiar link</span>
+              </button>
+              <span class="copy-tip sr-only" role="status"></span>
+            </span>
+          </div>
 
           <p class="text-center text-xs text-slate-400 dark:text-slate-500">
             Lista salva automaticamente neste navegador · Atalho: <kbd class="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">Ctrl/⌘ + Enter</kbd>
@@ -299,6 +319,7 @@
     const minPerGroupWrap = document.getElementById('min-per-group-wrap');
     const minPerGroupInput = document.getElementById('min-per-group-input');
     const minRequiredHint = document.getElementById('min-required-hint');
+    const shareLinkBtn = document.getElementById('share-link-btn');
     const redrawBtn = document.getElementById('redraw-btn');
     const resultActions = document.getElementById('result-actions');
     const emptyState = document.getElementById('empty-state');
@@ -520,6 +541,96 @@
       }
     }
 
+    function resetResultView() {
+      lastGroups = null;
+      groupsContainer.innerHTML = '';
+      groupsContainer.classList.add('hidden');
+      groupsContainer.classList.remove('grid');
+      copySection.classList.add('hidden');
+      copySection.classList.remove('flex');
+      resultActions.classList.add('hidden');
+      resultActions.classList.remove('flex');
+      emptyState.classList.remove('hidden');
+    }
+
+    function applyQueryParams() {
+      const params = new URLSearchParams(window.location.search);
+      if ([...params.keys()].length === 0) return { shouldAutoDraw: false };
+
+      let applied = false;
+
+      // Jogadores: aceita ?jogadores=Ana,Bruno,Carlos ou repetido ?jogadores=Ana&jogadores=Bruno (também pessoas / players)
+      const playerParamKeys = ['jogadores', 'pessoas', 'players'];
+      const rawEntries = [];
+      for (const key of playerParamKeys) {
+        if (params.has(key)) {
+          rawEntries.push(...params.getAll(key));
+        }
+      }
+      if (rawEntries.length > 0) {
+        const parsedPlayers = parsePlayers(rawEntries.join('\n'));
+        playersInput.value = parsedPlayers.join('\n');
+        resetResultView();
+        applied = true;
+      }
+
+      // Quantidade de grupos: aceita ?grupos=3 ou ?groups=4
+      const rawGroups = params.get('grupos') ?? params.get('groups');
+      if (rawGroups !== null) {
+        const count = parsePositiveInt(rawGroups);
+        if (count !== null && count >= 2) {
+          if (count === 2 || count === 3) {
+            setSelectedGroupMode(String(count));
+          } else {
+            customGroupsInput.value = String(count);
+            setSelectedGroupMode('custom');
+          }
+          if (lastGroups && lastGroups.length !== count) {
+            resetResultView();
+          }
+          applied = true;
+        }
+      }
+
+      // Mínimo por grupo (opcional): aceita ?minimo=2 ou ?min=2
+      const rawMin = params.get('minimo') ?? params.get('min');
+      if (rawMin !== null) {
+        const minVal = parsePositiveInt(rawMin);
+        if (minVal !== null && minVal >= 1) {
+          minPerGroupInput.value = String(minVal);
+          applied = true;
+        }
+      }
+
+      if (applied) {
+        saveState();
+      }
+
+      const rawAuto = params.get('sortear') ?? params.get('auto');
+      const shouldAutoDraw = rawAuto === '1' || rawAuto === 'true';
+      return { shouldAutoDraw };
+    }
+
+    function buildShareUrl() {
+      const url = new URL(window.location.href);
+      url.search = '';
+
+      const players = parsePlayers(playersInput.value);
+      if (players.length > 0) {
+        url.searchParams.set('jogadores', players.join(','));
+      }
+
+      const { groupCount, minPerGroup } = getDrawConfig();
+      if (groupCount !== null && groupCount >= 2) {
+        url.searchParams.set('grupos', String(groupCount));
+      }
+      if (minPerGroup !== null && minPerGroup > 1) {
+        url.searchParams.set('minimo', String(minPerGroup));
+      }
+
+      return url.toString();
+    }
+
     function renderGroups(groups, { animate = true } = {}) {
       groupsContainer.innerHTML = '';
 
@@ -693,21 +804,18 @@
 
     clearBtn.addEventListener('click', () => {
       playersInput.value = '';
-      lastGroups = null;
       showError('');
       updateInputMeta();
-
-      groupsContainer.innerHTML = '';
-      groupsContainer.classList.add('hidden');
-      groupsContainer.classList.remove('grid');
-      copySection.classList.add('hidden');
-      copySection.classList.remove('flex');
-      resultActions.classList.add('hidden');
-      resultActions.classList.remove('flex');
-      emptyState.classList.remove('hidden');
-
+      resetResultView();
       saveState();
       playersInput.focus();
+    });
+
+    shareLinkBtn.addEventListener('click', () => {
+      copyText(shareLinkBtn, buildShareUrl(), {
+        successLabel: 'Link copiado!',
+        defaultLabel: 'Copiar link',
+      });
     });
 
     // Botão de copiar com Invoker Commands + fallback de clique + fallback legado para file://
@@ -729,20 +837,27 @@
       }
     }
 
-    function reportCopy(button, ok) {
+    function reportCopy(button, ok, { successLabel = 'Copiado!', defaultLabel = null } = {}) {
       const tip = button.nextElementSibling;
+      const labelSpan = defaultLabel ? button.querySelector('span') : null;
       clearTimeout(copyTimers.get(button));
       button.removeAttribute('data-copied');
       button.removeAttribute('data-failed');
 
-      let message = ok ? 'Copiado!' : 'Não foi possível copiar';
+      let message = ok ? successLabel : 'Não foi possível copiar';
       if (message === lastAnnouncement) message += '\u00A0';
       lastAnnouncement = message;
 
       tip.textContent = '';
-      tip.className = ok
-        ? 'copy-tip text-xs font-medium text-emerald-700 dark:text-emerald-400'
-        : 'copy-tip text-xs font-medium text-rose-700 dark:text-rose-400';
+      if (!tip.classList.contains('sr-only')) {
+        tip.className = ok
+          ? 'copy-tip text-xs font-medium text-emerald-700 dark:text-emerald-400'
+          : 'copy-tip text-xs font-medium text-rose-700 dark:text-rose-400';
+      }
+
+      if (labelSpan) {
+        labelSpan.textContent = ok ? successLabel : 'Erro ao copiar';
+      }
 
       void button.offsetWidth;
       button.setAttribute(ok ? 'data-copied' : 'data-failed', '');
@@ -754,22 +869,29 @@
         button.removeAttribute('data-copied');
         button.removeAttribute('data-failed');
         tip.textContent = '';
+        if (labelSpan) {
+          labelSpan.textContent = defaultLabel;
+        }
       }, 2200));
+    }
+
+    async function copyText(button, text, options) {
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        reportCopy(button, true, options);
+      } catch {
+        if (legacyCopy(text)) {
+          reportCopy(button, true, options);
+        } else {
+          reportCopy(button, false, options);
+        }
+      }
     }
 
     async function copyTarget(button, target) {
       const text = target.matches('input, textarea') ? target.value : target.innerText.trim();
-      if (!text) return;
-      try {
-        await navigator.clipboard.writeText(text);
-        reportCopy(button, true);
-      } catch {
-        if (legacyCopy(text)) {
-          reportCopy(button, true);
-        } else {
-          reportCopy(button, false);
-        }
-      }
+      return copyText(button, text);
     }
 
     if ('CommandEvent' in window) {
@@ -790,8 +912,12 @@
 
     // Inicialização
     loadState();
+    const { shouldAutoDraw } = applyQueryParams();
     syncGroupModeUI();
     updateInputMeta();
+    if (shouldAutoDraw) {
+      executeDraw();
+    }
   </script>
 </body>
 </html>
